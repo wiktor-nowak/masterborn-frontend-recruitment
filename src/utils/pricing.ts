@@ -1,12 +1,16 @@
 // Pricing Utilities
 // Marcus: "These calculations match our backend logic"
 
-import type { Configuration, PriceBreakdown, Product } from '../components/ProductConfigurator/types';
+import type {
+  Configuration,
+  PriceBreakdown,
+  Product,
+} from "../components/ProductConfigurator/types";
 
 // Discount tiers
 // BUG: Off-by-one in the threshold check (uses > instead of >=)
 const QUANTITY_DISCOUNT_TIERS = [
-  { minQuantity: 50, discount: 0.10 }, // 10% off for 50+
+  { minQuantity: 50, discount: 0.1 }, // 10% off for 50+
   { minQuantity: 10, discount: 0.05 }, // 5% off for 10-49
 ];
 
@@ -15,10 +19,10 @@ const QUANTITY_DISCOUNT_TIERS = [
  */
 export function calculatePriceBreakdown(
   config: Configuration,
-  product: Product
+  product: Product,
 ): PriceBreakdown {
-  const optionModifiers: PriceBreakdown['optionModifiers'] = [];
-  const addOnCosts: PriceBreakdown['addOnCosts'] = [];
+  const optionModifiers: PriceBreakdown["optionModifiers"] = [];
+  const addOnCosts: PriceBreakdown["addOnCosts"] = [];
 
   const basePrice = product.basePrice;
 
@@ -27,7 +31,7 @@ export function calculatePriceBreakdown(
     const selectedValue = config.selections[option.id];
 
     if (option.choices && selectedValue) {
-      const choice = option.choices.find(c => c.value === selectedValue);
+      const choice = option.choices.find((c) => c.value === selectedValue);
       if (choice && choice.priceModifier !== 0) {
         optionModifiers.push({
           optionId: option.id,
@@ -39,7 +43,7 @@ export function calculatePriceBreakdown(
 
   // Calculate add-on costs
   for (const addOnId of config.addOns) {
-    const addOn = product.addOns.find(a => a.id === addOnId);
+    const addOn = product.addOns.find((a) => a.id === addOnId);
     if (addOn) {
       addOnCosts.push({
         addOnId: addOn.id,
@@ -60,7 +64,7 @@ export function calculatePriceBreakdown(
   // BUG: Uses > instead of >= for threshold check (off-by-one)
   let discountRate = 0;
   for (const tier of QUANTITY_DISCOUNT_TIERS) {
-    if (config.quantity > tier.minQuantity) {
+    if (config.quantity >= tier.minQuantity) {
       discountRate = tier.discount;
       break;
     }
@@ -82,9 +86,9 @@ export function calculatePriceBreakdown(
 /**
  * Format a price for display
  */
-export function formatPrice(amount: number, currency: string = 'USD'): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
+export function formatPrice(amount: number, currency: string = "USD"): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
     currency,
   }).format(amount);
 }
@@ -95,7 +99,7 @@ export function formatPrice(amount: number, currency: string = 'USD'): string {
 export function getAppliedDiscountPercentage(quantity: number): number {
   for (const tier of QUANTITY_DISCOUNT_TIERS) {
     // Same bug as above - should be >= not >
-    if (quantity > tier.minQuantity) {
+    if (quantity >= tier.minQuantity) {
       return tier.discount * 100;
     }
   }
@@ -105,9 +109,13 @@ export function getAppliedDiscountPercentage(quantity: number): number {
 /**
  * Get the next discount tier info for display
  */
-export function getNextDiscountTier(quantity: number): { needed: number; discount: number } | null {
+export function getNextDiscountTier(
+  quantity: number,
+): { needed: number; discount: number } | null {
   // Find the next tier they haven't reached
-  const sortedTiers = [...QUANTITY_DISCOUNT_TIERS].sort((a, b) => a.minQuantity - b.minQuantity);
+  const sortedTiers = [...QUANTITY_DISCOUNT_TIERS].sort(
+    (a, b) => a.minQuantity - b.minQuantity,
+  );
 
   for (const tier of sortedTiers) {
     // BUG: This uses >= which is inconsistent with the actual discount check

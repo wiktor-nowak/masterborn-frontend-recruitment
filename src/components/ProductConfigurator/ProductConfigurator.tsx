@@ -35,7 +35,7 @@ import type {
   ValidationResult,
 } from "./types";
 import { ERROR_CODES } from "./types";
-import { usePriceCalculation } from "../../hooks/usePriceCalculation";
+import { useDebouncedPriceCalculation } from "../../hooks/usePriceCalculation";
 import {
   validateConfiguration,
   saveDraft,
@@ -162,6 +162,8 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const colorPickerRef = useRef<HTMLDivElement>(null);
   const lastFocusedElement = useRef<HTMLElement | null>(null);
+  const draftModalRef = useRef<HTMLDivElement | null>(null);
+  const shareModalRef = useRef<HTMLDivElement | null>(null);
 
   // -------------------------------------------------------------------------
   // Derived State
@@ -185,7 +187,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
     formattedTotal,
     isLoading: isPriceLoading,
     error: priceError,
-  } = usePriceCalculation(currentConfig, product);
+  } = useDebouncedPriceCalculation(currentConfig, product);
 
   const appliedDiscount = getAppliedDiscountPercentage(quantity);
   const nextTier = getNextDiscountTier(quantity);
@@ -219,7 +221,8 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
         if (!cancelled) {
           setValidation(result);
         }
-      } catch {
+      } catch (error) {
+        console.error("Error ", error);
       }
     };
 
@@ -255,12 +258,15 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
     if (onConfigurationChange) {
       onConfigurationChange(currentConfig);
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsDirty(true);
+    // TODO: Make sure it won't brake anything in near future. Antipatern, may cause unexpected, cascade re-renders. It is bad when one state derives from another, but sometimes can be used intentionally.
   }, [selections, selectedAddOns, quantity]);
 
   useEffect(() => {
     if (showDraftModal) {
       getAllDrafts().then(setDrafts);
+      draftModalRef.current?.focus();
     }
   }, [showDraftModal]);
 
@@ -268,7 +274,10 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
     if (showShareModal) {
       const encoded = encodeConfigurationToUrl(currentConfig);
       const url = `${window.location.origin}${window.location.pathname}?config=${encoded}`;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setShareUrl(url);
+      // TODO: Make sure it won't brake anything in near future. Antipatern, may cause unexpected, cascade re-renders. It is bad when one state derives from another, but sometimes can be used intentionally.
+      shareModalRef.current?.focus();
     }
   }, [showShareModal, currentConfig]);
 
@@ -279,9 +288,11 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
     if (encodedConfig) {
       const decoded = decodeConfigurationFromUrl(encodedConfig);
       if (decoded) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (decoded.selections) setSelections(decoded.selections);
         if (decoded.addOns) setSelectedAddOns(decoded.addOns);
         if (decoded.quantity) setQuantity(decoded.quantity);
+        // TODO: Make sure it won't brake anything in near future. Antipatern, may cause unexpected, cascade re-renders. It is bad when one state derives from another, but sometimes can be used intentionally.
       }
     }
   }, []);
@@ -393,6 +404,9 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
       return;
     }
 
+    console.log(price);
+    console.log(onAddToCart);
+
     if (price && onAddToCart) {
       onAddToCart(currentConfig, price);
     }
@@ -404,11 +418,17 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
     }
   }, [price, currentConfig, onAddToCart]);
 
+  const triggerQuickAdd = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Enter" && e.ctrlKey) {
+      e.preventDefault();
+      handleQuickAdd();
+    }
+  };
+
   const handleCopyShareUrl = useCallback(() => {
     navigator.clipboard
       .writeText(shareUrl)
-      .then(() => {
-      })
+      .then(() => {})
       .catch(() => {
         setError(ERROR_CODES.UNKNOWN);
       });
@@ -483,7 +503,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
 
     return (
       <div className="option-group" key={option.id}>
-        <label className="option-label">
+        <label className="option-label" htmlFor={option.id}>
           {option.name}
           {option.required && <span className="required">*</span>}
         </label>
@@ -492,15 +512,23 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
           ref={colorPickerRef}
           role="radiogroup"
           aria-label={option.name}
+          id={option.id}
         >
-          {option.choices?.map((choice, index) => (
+          {option.choices?.map((choice) => (
             <div
-              key={index}
+              key={choice.id}
+              tabIndex={0}
               className={`color-swatch ${currentValue === choice.value ? "selected" : ""}`}
               style={{ backgroundColor: choice.colorHex }}
               onClick={() =>
                 !readOnly && handleOptionChange(option.id, choice.value)
               }
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleOptionChange(option.id, choice.value);
+                }
+              }}
               title={choice.label}
               role="radio"
               aria-checked={currentValue === choice.value}
@@ -710,6 +738,8 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
         className="modal-overlay"
         onClick={() => handleModalClose("draft")}
         onKeyDown={(e) => handleModalKeyDown(e, "draft")}
+        tabIndex={-1}
+        ref={draftModalRef}
       >
         <div className="modal" onClick={(e) => e.stopPropagation()}>
           <div className="modal-header">
@@ -797,6 +827,8 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
         className="modal-overlay"
         onClick={() => handleModalClose("share")}
         onKeyDown={(e) => handleModalKeyDown(e, "share")}
+        tabIndex={-1}
+        ref={shareModalRef}
       >
         <div className="modal" onClick={(e) => e.stopPropagation()}>
           <div className="modal-header">
@@ -840,7 +872,12 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
   // -------------------------------------------------------------------------
 
   return (
-    <div className="configurator" ref={containerRef}>
+    <div
+      className="configurator"
+      ref={containerRef}
+      tabIndex={0}
+      onKeyDown={triggerQuickAdd}
+    >
       <div className="configurator-header">
         <div>
           <h1 className="configurator-title">{product.name}</h1>
@@ -919,9 +956,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
             className={`price-display ${isPriceLoading ? "price-loading" : ""}`}
           >
             <div className="price-label">Total Price</div>
-            <div className="price-value">
-              {formattedTotal}
-            </div>
+            <div className="price-value">{formattedTotal}</div>
 
             {renderPriceBreakdown()}
 
@@ -932,6 +967,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
                 disabled={readOnly || !validation?.valid}
               >
                 ⚡ Quick Add to Cart
+                <br /> Press <b>Ctrl/Cmd + Enter</b> to Trigger
               </button>
             </div>
           </div>
