@@ -404,9 +404,6 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
       return;
     }
 
-    console.log(price);
-    console.log(onAddToCart);
-
     if (price && onAddToCart) {
       onAddToCart(currentConfig, price);
     }
@@ -419,7 +416,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
   }, [price, currentConfig, onAddToCart]);
 
   const triggerQuickAdd = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Enter" && e.ctrlKey) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       handleQuickAdd();
     }

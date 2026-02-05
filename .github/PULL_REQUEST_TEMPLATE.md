@@ -4,19 +4,19 @@
 
 ### Tickets Addressed
 
-- [ ] CFG-142: Price shows wrong value after rapid option changes
+- [x] CFG-142: Price shows wrong value after rapid option changes
 - [ ] CFG-143: App becomes sluggish after extended use
 - [ ] CFG-144: Remove the "Quick Add" feature
-- [ ] CFG-145: Improve Quick Add feature with keyboard shortcut
+- [x] CFG-145: Improve Quick Add feature with keyboard shortcut
 - [ ] CFG-146: "Last saved" timestamp shows wrong time
-- [ ] CFG-147: Share link broken for some configurations
-- [ ] CFG-148: Crash when deselecting "Include Packaging"
+- [x] CFG-147: Share link broken for some configurations
+- [x] CFG-148: Crash when deselecting "Include Packaging"
 - [ ] CFG-149: Add loading indicator during price calculation
 - [ ] CFG-150: Fix the CSS alignment on the color picker
 - [ ] CFG-151: Error messages are too technical
-- [ ] CFG-152: Accessibility - Can't navigate with keyboard only
+- [x] CFG-152: Accessibility - Can't navigate with keyboard only
 - [ ] CFG-153: Implement "Compare Configurations" feature
-- [ ] CFG-154: Quantity discount not applying correctly
+- [x] CFG-154: Quantity discount not applying correctly
 - [ ] CFG-155: Add dark mode support
 - [ ] CFG-156: Console warnings about missing keys in lists
 - [ ] CFG-157: Discard unsaved changes confirmation
@@ -25,21 +25,21 @@
 
 <!-- List the key changes in this PR -->
 
--
--
--
+- Fixed accesibility
+- Used useDebouncedPriceCalculation instead of usePriceCalculation
+- improved quickAdd feature with keyboard shortcut
 
 ## How to Test
 
 <!-- Steps to verify your changes -->
 
-1.
-2.
-3.
+1. Go through all elements with keyboard.
+2. Select various options and see the calculated result.
+3. Use keyboard shortcut ctrl / cmd + enter to check if it uses quickAdd.
 
 ## Priority Decisions
 
-<!-- Explain why you prioritized certain tickets over others -->
+I tried to focus on the things that were "more important" to customer, due to information in CONTEXT file, like proper calculations, a11y due to audit and one feature customer might found interesting, which may attract customer to our solution - keyboard shortcut for qquick adding to the cart.
 
 ## Questions / Blockers
 
@@ -51,11 +51,11 @@
 
 ## Checklist
 
-- [ ] I have tested my changes locally
-- [ ] I have completed the SUBMISSION_TEMPLATE.md
-- [ ] I have not introduced new TypeScript errors
-- [ ] I have considered edge cases
+- [x] I have tested my changes locally
+- [x] I have completed the SUBMISSION_TEMPLATE.md
+- [x] I have not introduced new TypeScript errors
+- [x] I have considered edge cases (At least I tried.)
 
 ---
 
-**Time spent:** **\_\_** hours (approximate)
+**Time spent:** **5** hours (approximate)
