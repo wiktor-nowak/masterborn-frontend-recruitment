@@ -1,9 +1,14 @@
 // usePriceCalculation Hook
 // Marcus: "This hook handles async price fetching. A bit janky but works."
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import type { Configuration, Product, PriceBreakdown, PriceResponse } from '../components/ProductConfigurator/types';
-import { calculatePrice } from '../services/api';
+import { useState, useEffect, useCallback, useRef } from "react";
+import type {
+  Configuration,
+  Product,
+  PriceBreakdown,
+  PriceResponse,
+} from "../components/ProductConfigurator/types";
+import { calculatePrice } from "../services/api";
 
 interface UsePriceCalculationResult {
   price: PriceBreakdown | null;
@@ -22,10 +27,10 @@ interface UsePriceCalculationResult {
  */
 export function usePriceCalculation(
   config: Configuration | null,
-  product: Product
+  product: Product,
 ): UsePriceCalculationResult {
   const [price, setPrice] = useState<PriceBreakdown | null>(null);
-  const [formattedTotal, setFormattedTotal] = useState<string>('$0.00');
+  const [formattedTotal, setFormattedTotal] = useState<string>("$0.00");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,7 +42,7 @@ export function usePriceCalculation(
   const fetchPrice = useCallback(async () => {
     if (!config) {
       setPrice(null);
-      setFormattedTotal('$0.00');
+      setFormattedTotal("$0.00");
       return;
     }
 
@@ -58,11 +63,10 @@ export function usePriceCalculation(
         setFormattedTotal(response.formattedTotal);
       }
       // Silently ignore "stale" responses (but the check above is broken)
-
     } catch {
       // Only set error if this is still the latest request
       if (requestTime === latestRequestRef.current) {
-        setError('ERR_PRICE_CALC_FAILED');
+        setError("ERR_PRICE_CALC_FAILED");
         setPrice(null);
       }
     } finally {
@@ -90,24 +94,18 @@ export function usePriceCalculation(
 
 /**
  * Debounced version of price calculation
- *
- * BUG: Stale closure - the debounced function captures config at creation time
- * This means rapid changes might use outdated config values
  */
 export function useDebouncedPriceCalculation(
   config: Configuration | null,
   product: Product,
-  delay: number = 300
+  delay: number = 300,
 ): UsePriceCalculationResult {
   const [price, setPrice] = useState<PriceBreakdown | null>(null);
-  const [formattedTotal, setFormattedTotal] = useState<string>('$0.00');
+  const [formattedTotal, setFormattedTotal] = useState<string>("$0.00");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // BUG: This ref captures config at the time of the effect, not when the
-  // debounced function executes. This is a stale closure bug.
   const configRef = useRef(config);
 
   useEffect(() => {
@@ -118,31 +116,26 @@ export function useDebouncedPriceCalculation(
 
     if (!config) {
       setPrice(null);
-      setFormattedTotal('$0.00');
+      setFormattedTotal("$0.00");
       setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
+    configRef.current = config;
 
-    // BUG: Using configRef.current instead of config directly
-    // configRef won't be updated until after this effect runs
     timeoutRef.current = setTimeout(async () => {
       try {
-        // BUG: Uses potentially stale config from ref
-        const response = await calculatePrice(configRef.current!, product);
+        const response = await calculatePrice(config, product);
         setPrice(response.breakdown);
         setFormattedTotal(response.formattedTotal);
         setError(null);
       } catch {
-        setError('ERR_PRICE_CALC_FAILED');
+        setError("ERR_PRICE_CALC_FAILED");
       } finally {
         setIsLoading(false);
       }
     }, delay);
-
-    // Update ref AFTER setting up the timeout (this is the bug - should be before)
-    configRef.current = config;
 
     return () => {
       if (timeoutRef.current) {
@@ -155,13 +148,13 @@ export function useDebouncedPriceCalculation(
     if (config) {
       setIsLoading(true);
       calculatePrice(config, product)
-        .then(response => {
+        .then((response) => {
           setPrice(response.breakdown);
           setFormattedTotal(response.formattedTotal);
           setError(null);
         })
         .catch(() => {
-          setError('ERR_PRICE_CALC_FAILED');
+          setError("ERR_PRICE_CALC_FAILED");
         })
         .finally(() => {
           setIsLoading(false);
