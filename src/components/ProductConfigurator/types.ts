@@ -12,7 +12,7 @@ export interface Product {
   imageUrl: string;
 }
 
-export type OptionType = 'select' | 'color' | 'quantity' | 'toggle';
+export type OptionType = "select" | "color" | "quantity" | "toggle";
 
 export interface ProductOption {
   id: string;
@@ -98,7 +98,7 @@ export interface Draft {
 export interface PriceResponse {
   breakdown: PriceBreakdown;
   formattedTotal: string;
-  timestamp: number;
+  timestamp: string;
 }
 
 export interface PreviewResponse {
@@ -126,21 +126,23 @@ export interface ConfiguratorState {
 
 // Error codes - Marcus: "The numbers don't mean anything specific, just legacy stuff"
 export const ERROR_CODES = {
-  PRICE_CALC_FAILED: 'ERR_PRICE_CALC_FAILED',
-  VALIDATION_CONFLICT: 'VALIDATION_CONFLICT_47',
-  NETWORK_TIMEOUT: 'ERR_NETWORK_TIMEOUT_PRICE',
-  INVALID_QUANTITY: 'ERR_INVALID_QTY',
-  DEPENDENCY_MISSING: 'ERR_DEP_MISSING_47',
-  UNKNOWN: 'ERR_UNKNOWN',
+  PRICE_CALC_FAILED: "ERR_PRICE_CALC_FAILED",
+  VALIDATION_CONFLICT: "VALIDATION_CONFLICT_47",
+  NETWORK_TIMEOUT: "ERR_NETWORK_TIMEOUT_PRICE",
+  INVALID_QUANTITY: "ERR_INVALID_QTY",
+  DEPENDENCY_MISSING: "ERR_DEP_MISSING_47",
+  UNKNOWN: "ERR_UNKNOWN",
 } as const;
 
-export type ErrorCode = typeof ERROR_CODES[keyof typeof ERROR_CODES];
+export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
 // Event types for callbacks
 export interface ConfigChangeEvent {
-  type: 'option' | 'addon' | 'quantity';
+  type: "option" | "addon" | "quantity";
   optionId?: string;
   addOnId?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   previousValue: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   newValue: any;
 }

@@ -35,7 +35,10 @@ import type {
   ValidationResult,
 } from "./types";
 import { ERROR_CODES } from "./types";
-import { useDebouncedPriceCalculation } from "../../hooks/usePriceCalculation";
+import {
+  // useDebouncedPriceCalculation,
+  usePriceCalculation,
+} from "../../hooks/usePriceCalculation";
 import {
   validateConfiguration,
   saveDraft,
@@ -53,6 +56,8 @@ import {
 } from "../../utils/pricing";
 import "./styles.css";
 
+import helperService from "../../services/helper";
+
 interface ProductConfiguratorProps {
   product: Product;
   initialConfiguration?: Partial<Configuration>;
@@ -62,59 +67,7 @@ interface ProductConfiguratorProps {
 }
 
 // ============================================================================
-// Helper Functions
-// ============================================================================
-
-const generateConfigId = (): string => {
-  return `config_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-};
-
-const getDefaultSelections = (
-  product: Product,
-): Record<string, string | number | boolean> => {
-  const selections: Record<string, string | number | boolean> = {};
-
-  for (const option of product.options) {
-    if (option.defaultValue !== undefined) {
-      selections[option.id] = option.defaultValue;
-    } else if (option.choices && option.choices.length > 0) {
-      const firstAvailable = option.choices.find((c) => c.available);
-      if (firstAvailable) {
-        selections[option.id] = firstAvailable.value;
-      }
-    }
-  }
-
-  return selections;
-};
-
-const isAddOnAvailable = (
-  addOn: AddOn,
-  selections: Record<string, string | number | boolean>,
-): boolean => {
-  if (!addOn.dependsOn) return true;
-
-  const dependencyValue = selections[addOn.dependsOn.optionId];
-  return dependencyValue === addOn.dependsOn.requiredValue;
-};
-
-const formatTimestamp = (isoString: string): string => {
-  const date = new Date(isoString);
-  return date.toLocaleString();
-};
-
-const calculateColorColumns = (
-  containerWidth: number,
-  swatchSize: number = 36,
-  gap: number = 8,
-): number => {
-  const columns = Math.floor((containerWidth + gap) / (swatchSize + gap));
-  return Math.max(1, columns);
-};
-
-// ============================================================================
 // Main Component
-// ============================================================================
 
 export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
   product,
@@ -129,7 +82,11 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
 
   const [selections, setSelections] = useState<
     Record<string, string | number | boolean>
-  >(() => initialConfiguration?.selections || getDefaultSelections(product));
+  >(
+    () =>
+      initialConfiguration?.selections ||
+      helperService.getDefaultSelections(product),
+  );
 
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>(
     () => initialConfiguration?.addOns || [],
@@ -140,7 +97,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
   );
 
   const [configId] = useState<string>(
-    () => initialConfiguration?.id || generateConfigId(),
+    () => initialConfiguration?.id || helperService.generateConfigId(),
   );
 
   const [isDirty, setIsDirty] = useState(false);
@@ -164,6 +121,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
   const lastFocusedElement = useRef<HTMLElement | null>(null);
   const draftModalRef = useRef<HTMLDivElement | null>(null);
   const shareModalRef = useRef<HTMLDivElement | null>(null);
+  // const latestRequestRef = useRef<string>("");
 
   // -------------------------------------------------------------------------
   // Derived State
@@ -187,7 +145,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
     formattedTotal,
     isLoading: isPriceLoading,
     error: priceError,
-  } = useDebouncedPriceCalculation(currentConfig, product);
+  } = usePriceCalculation(currentConfig, product);
 
   const appliedDiscount = getAppliedDiscountPercentage(quantity);
   const nextTier = getNextDiscountTier(quantity);
@@ -196,11 +154,15 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
   // Effects
   // -------------------------------------------------------------------------
 
+  // useEffect(() => {
+  //   console.log(latestRequestRef.current);
+  // }, [price]);
+
   useEffect(() => {
     const handleResize = () => {
       if (colorPickerRef.current) {
         const width = colorPickerRef.current.offsetWidth;
-        const cols = calculateColorColumns(width);
+        const cols = helperService.calculateColorColumns(width);
         colorPickerRef.current.style.setProperty(
           "--color-columns",
           cols.toString(),
@@ -333,7 +295,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
       const addOn = product.addOns.find((a) => a.id === addOnId);
       if (!addOn) return;
 
-      if (!isAddOnAvailable(addOn, selections)) {
+      if (!helperService.isAddOnAvailable(addOn, selections)) {
         setError(ERROR_CODES.DEPENDENCY_MISSING);
         return;
       }
@@ -453,7 +415,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
   );
 
   const handleDiscardChanges = useCallback(() => {
-    setSelections(getDefaultSelections(product));
+    setSelections(helperService.getDefaultSelections(product));
     setSelectedAddOns([]);
     setQuantity(1);
     setIsDirty(false);
@@ -636,7 +598,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
 
   const renderAddOn = (addOn: AddOn) => {
     const isSelected = selectedAddOns.includes(addOn.id);
-    const isAvailable = isAddOnAvailable(addOn, selections);
+    const isAvailable = helperService.isAddOnAvailable(addOn, selections);
 
     return (
       <div
@@ -759,7 +721,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
                     <div>
                       <div className="draft-item-name">{draft.name}</div>
                       <div className="draft-item-date">
-                        Saved: {formatTimestamp(draft.savedAt)}
+                        Saved: {helperService.formatTimestamp(draft.savedAt)}
                       </div>
                     </div>
                     <div>

@@ -21,9 +21,7 @@ interface UsePriceCalculationResult {
 /**
  * Custom hook for managing price calculation
  *
- * BUG: Race condition - doesn't cancel or track outdated requests
- * When multiple rapid changes happen, responses can arrive out of order
- * causing the UI to show stale prices
+ * DONE: Race condition handled with ref properly
  */
 export function usePriceCalculation(
   config: Configuration | null,
@@ -34,10 +32,8 @@ export function usePriceCalculation(
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Track the latest request timestamp
-  // BUG: This ref is used incorrectly - we're comparing timestamps but
-  // the API returns a request ID (counter) not a timestamp
-  const latestRequestRef = useRef<number>(0);
+  // DONE: Track the latest request timestamp
+  const latestRequestRef = useRef<string>("");
 
   const fetchPrice = useCallback(async () => {
     if (!config) {
@@ -46,42 +42,37 @@ export function usePriceCalculation(
       return;
     }
 
+    // It would be better to use a pre-defined or randomized number here.
+    latestRequestRef.current = config.updatedAt;
+
     setIsLoading(true);
     setError(null);
 
-    const requestTime = Date.now();
-    latestRequestRef.current = requestTime;
-
     try {
       const response: PriceResponse = await calculatePrice(config, product);
+      console.log(
+        "calculation ongoing with ref: " +
+          response.timestamp +
+          " | This is latest ref: " +
+          latestRequestRef.current,
+      );
 
-      // BUG: This comparison is wrong - response.timestamp is a counter (requestId)
-      // not a timestamp, so this check doesn't actually prevent race conditions
-      // A request that started earlier might have a higher requestId if it finished later
-      if (response.timestamp >= latestRequestRef.current) {
+      if (response.timestamp === latestRequestRef.current) {
+        console.log("Set some values!");
         setPrice(response.breakdown);
         setFormattedTotal(response.formattedTotal);
+        // DONE: Set is loading - done properly +/-
+        setIsLoading(false);
       }
-      // Silently ignore "stale" responses (but the check above is broken)
-    } catch {
-      // Only set error if this is still the latest request
-      if (requestTime === latestRequestRef.current) {
-        setError("ERR_PRICE_CALC_FAILED");
-        setPrice(null);
-      }
-    } finally {
-      // BUG: Always sets loading to false, even for outdated requests
-      // This can cause flickering where loading disappears then reappears
-      setIsLoading(false);
+    } catch (error) {
+      console.error(error);
     }
   }, [config, product]);
 
-  // Fetch price when config changes
-  // BUG: Missing dependency - fetchPrice changes on every config change
-  // This works by accident but is fragile
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchPrice();
-  }, [config?.selections, config?.addOns, config?.quantity]);
+  }, [fetchPrice]);
 
   return {
     price,
@@ -95,78 +86,82 @@ export function usePriceCalculation(
 /**
  * Debounced version of price calculation
  */
-export function useDebouncedPriceCalculation(
-  config: Configuration | null,
-  product: Product,
-  delay: number = 300,
-): UsePriceCalculationResult {
-  const [price, setPrice] = useState<PriceBreakdown | null>(null);
-  const [formattedTotal, setFormattedTotal] = useState<string>("$0.00");
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+// export function useDebouncedPriceCalculation(
+//   config: Configuration | null,
+//   product: Product,
+//   delay: number = 300,
+// ): UsePriceCalculationResult {
+//   const [price, setPrice] = useState<PriceBreakdown | null>(null);
+//   const [formattedTotal, setFormattedTotal] = useState<string>("$0.00");
+//   const [isLoading, setIsLoading] = useState(false);
+//   const [error, setError] = useState<string | null>(null);
 
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const configRef = useRef(config);
+//   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+//   const configRef = useRef(config);
 
-  useEffect(() => {
-    // Clear any pending timeout
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
+//   useEffect(() => {
+//     // Clear any pending timeout
+//     if (timeoutRef.current) {
+//       clearTimeout(timeoutRef.current);
+//     }
 
-    if (!config) {
-      setPrice(null);
-      setFormattedTotal("$0.00");
-      setIsLoading(false);
-      return;
-    }
+//     if (!config) {
+//       setPrice(null);
+//       setFormattedTotal("$0.00");
+//       setIsLoading(false);
+//       return;
+//     }
 
-    setIsLoading(true);
-    configRef.current = config;
+//     setIsLoading(true);
+//     configRef.current = config;
 
-    timeoutRef.current = setTimeout(async () => {
-      try {
-        const response = await calculatePrice(config, product);
-        setPrice(response.breakdown);
-        setFormattedTotal(response.formattedTotal);
-        setError(null);
-      } catch {
-        setError("ERR_PRICE_CALC_FAILED");
-      } finally {
-        setIsLoading(false);
-      }
-    }, delay);
+//     timeoutRef.current = setTimeout(async () => {
+//       try {
+//         const response = await calculatePrice(config, product);
+//         setPrice(response.breakdown);
+//         setFormattedTotal(response.formattedTotal);
+//         setError(null);
+//       } catch {
+//         setError("ERR_PRICE_CALC_FAILED");
+//       } finally {
+//         setIsLoading(false);
+//       }
+//     }, delay);
 
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, [config, product, delay]);
+//     return () => {
+//       if (timeoutRef.current) {
+//         clearTimeout(timeoutRef.current);
+//       }
+//     };
+//   }, [config, product, delay]);
 
-  const refetch = useCallback(() => {
-    if (config) {
-      setIsLoading(true);
-      calculatePrice(config, product)
-        .then((response) => {
-          setPrice(response.breakdown);
-          setFormattedTotal(response.formattedTotal);
-          setError(null);
-        })
-        .catch(() => {
-          setError("ERR_PRICE_CALC_FAILED");
-        })
-        .finally(() => {
-          setIsLoading(false);
-        });
-    }
-  }, [config, product]);
+//   const refetch = useCallback(() => {
+//     if (config) {
+//       setIsLoading(true);
+//       calculatePrice(config, product)
+//         .then((response) => {
+//           setPrice(response.breakdown);
+//           setFormattedTotal(response.formattedTotal);
+//           setError(null);
+//         })
+//         .catch(() => {
+//           setError("ERR_PRICE_CALC_FAILED");
+//         })
+//         .finally(() => {
+//           setIsLoading(false);
+//         });
+//     }
+//   }, [config, product]);
 
-  return {
-    price,
-    formattedTotal,
-    isLoading,
-    error,
-    refetch,
-  };
-}
+//   return {
+//     price,
+//     formattedTotal,
+//     isLoading,
+//     error,
+//     refetch,
+//   };
+// }
+
+// BUG: This comparison is wrong - response.timestamp is a counter (requestId)
+// not a timestamp, so this check doesn't actually prevent race conditions
+// A request that started earlier might have a higher requestId if it finished later
